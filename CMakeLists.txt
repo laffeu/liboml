@@ -6,7 +6,7 @@ option(BUILD_SHARED_LIBS "Build liboml as a shared library" ON)
 option(OML_POSIX_BUILD "Use the POSIX reader" OFF)
 
 if(OML_POSIX_BUILD)
-    add_library(oml src/posix/liboml.c)
+    add_library(oml src/posix.c)
 else()
     add_library(oml src/liboml.c)
 endif()

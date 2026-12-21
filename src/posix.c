@@ -1,4 +1,4 @@
-#include "../liboml.h"
+#include "liboml.h"
 #include <ctype.h>
 #include <errno.h>
 #include <stdint.h>
