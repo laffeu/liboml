@@ -1,41 +1,101 @@
 # liboml
 
-liboml reads OML configuration files from C17 and C++17 applications.
-Load a configuration from several files, walk nested sections, and read
-strings, arrays, integers, floating-point numbers, and booleans.
+A configuration file reader for C and C++. Split settings across files,
+override individual keys, and explore the result as a tree of sections.
 
-[Quick start](#quick-start) · [Build options](#build-options) · [OML syntax](#oml-syntax) · [API reference](#api-reference) · [License](#license)
+## Two files, one configuration
+
+The [sample configuration](examples/sample.oml) defines a telemetry stream
+for Falcon 9. Here’s the relevant part of the file.
+
+```text
+override: changes.oml
+
+falcon_9 {
+    telemetry_config {
+        format = "binary"
+        sampling_rate = 100
+        enabled = true
+    }
+}
+```
+
+[changes.oml](examples/changes.oml) overrides two keys in the same section.
+The third keeps its original value.
+
+| Telemetry key | Base value | Override | Result |
+| --- | --- | --- | --- |
+| `format` | `binary` | `json` | **`json`** |
+| `sampling_rate` | `100` | `200` | **`200`** |
+| `enabled` | `true` | — | **`true`** |
+
+### Read the sampling rate
+
+Both programs read the same file from the repository root and print `200`.
+
+**C** · [liboml.h](src/liboml.h)
+
+```c
+#include <liboml.h>
+#include <stdio.h>
+
+int main(void) {
+    table *cfg = oml_get("examples/sample.oml");
+    if (!cfg) return 1;
+
+    const section *rocket = oml_section(cfg, "falcon_9");
+    const section *telemetry = oml_nested(cfg, rocket, "telemetry_config");
+
+    int rate;
+    bool ok = oml_int(telemetry, "sampling_rate", &rate);
+    if (ok) printf("%d\n", rate);
+
+    oml_free(cfg);
+    return ok ? 0 : 1;
+}
+```
+
+`oml_get()` returns `NULL` on failure. The table owns its sections, entries,
+and strings. They remain valid until `oml_free()`. Free the table once.
+
+**C++** · [loml.hpp](src/loml.hpp)
+
+```cpp
+#include <loml.hpp>
+#include <iostream>
+
+int main() {
+    loml::table cfg("examples/sample.oml");
+    if (!cfg) return 1;
+
+    auto telemetry = cfg.section("falcon_9").nested("telemetry_config");
+    auto rate = telemetry.get<int>("sampling_rate");
+    if (!rate) return 1;
+
+    std::cout << *rate << '\n';
+}
+```
+
+A `loml::section` keeps the underlying table alive. Value getters return
+`std::optional`. For a boolean, `if (enabled)` checks whether a value was
+read successfully. Use `enabled.value_or(false)` to test the setting itself.
 
 ## Quick start
 
-From the repository root, build a static library and run the [C](examples/first_config.c)
-and [C++](examples/first_config.cpp) examples. These commands use the POSIX
-reader and require CMake 3.20 or newer, a C17 compiler, and a C++17 compiler
-for the second example.
+Build a static library with the POSIX reader using CMake 3.20 or newer.
+From the repository root, compile either the [C example](examples/first_config.c)
+or the [C++ example](examples/first_config.cpp).
 
 ```sh
 cmake -S . -B build-posix -DOML_POSIX_BUILD=ON -DBUILD_SHARED_LIBS=OFF
 cmake --build build-posix
 
-cc -std=c17 -Isrc examples/first_config.c build-posix/liboml.a -o build-posix/demo-c
-c++ -std=c++17 -Isrc examples/first_config.cpp build-posix/liboml.a -o build-posix/demo-cpp
-
-(cd examples && ../build-posix/demo-c)
-(cd examples && ../build-posix/demo-cpp)
+cc -Isrc examples/first_config.c build-posix/liboml.a -o build-posix/demo-c
+c++ -Isrc examples/first_config.cpp build-posix/liboml.a -o build-posix/demo-cpp
 ```
 
-Both programs open [sample.oml](examples/sample.oml) from the current directory.
-It sets the telemetry format to `binary` and the sampling rate to `100`.
-The line `override: changes.oml` applies [changes.oml](examples/changes.oml)
-after the base file has been read. Only two telemetry keys change.
-Both programs print these final four lines.
-
-```text
-Falcon 9
-Format: json
-Sampling rate: 200
-Enabled: true
-```
+The example programs open `sample.oml` by name. Use `examples/` as their
+working directory. They print the mission list and the final telemetry settings.
 
 ## Build options
 
@@ -124,78 +184,27 @@ If your application requires specific settings, check them after loading.
 
 ## API reference
 
-Use [liboml.h](src/liboml.h) from C or [loml.hpp](src/loml.hpp) from C++.
-Run the two programs below from the repository root. Both print `200`.
-
-### C
-
-```c
-#include <liboml.h>
-#include <stdio.h>
-
-int main(void) {
-    table *cfg = oml_get("examples/sample.oml");
-    if (!cfg) return 1;
-
-    const section *rocket = oml_section(cfg, "falcon_9");
-    const section *telemetry = oml_nested(cfg, rocket, "telemetry_config");
-
-    int rate;
-    bool ok = oml_int(telemetry, "sampling_rate", &rate);
-    if (ok) printf("%d\n", rate);
-
-    oml_free(cfg);
-    return ok ? 0 : 1;
-}
-```
-
-`oml_get()` returns `NULL` on failure. The table owns its sections, entries,
-and strings. They remain valid until `oml_free()`. Free the table once.
-
-### C++17
-
-```cpp
-#include <loml.hpp>
-#include <iostream>
-
-int main() {
-    loml::table cfg("examples/sample.oml");
-    if (!cfg) return 1;
-
-    auto telemetry = cfg.section("falcon_9").nested("telemetry_config");
-    auto rate = telemetry.get<int>("sampling_rate");
-    if (!rate) return 1;
-
-    std::cout << *rate << '\n';
-}
-```
-
-A `loml::section` keeps the underlying table alive. Value getters return
-`std::optional`. For a boolean, `if (enabled)` checks whether a value was
-read successfully. Use `enabled.value_or(false)` to test the setting itself.
-
-### Lookup reference
-
-| Operation | C | C++17 |
+| Operation | C | C++ |
 | --- | --- | --- |
 | Root section | `oml_section(cfg, NULL)` | `cfg.root()` |
 | Top-level section | `oml_section(cfg, name)` | `cfg.section(name)` |
 | Child section | `oml_nested(cfg, s, name)` | `s.nested(name)` |
-| String | `oml_value(s, key)` → `entry.value` | `s.get(key)` |
-| String array | `oml_value(s, key)` → `entry.array` | `s.array(key)` |
+| String | `oml_value(s, key)` → `e->value` | `s.get(key)` |
+| String array | `oml_value(s, key)` → `e->array` | `s.array(key)` |
 | Integer | `oml_int(s, key, &n)` | `s.integer(key)` |
 | Floating point | `oml_double(s, key, &x)` | `s.real(key)` |
 | Boolean | `oml_bool(s, key, &flag)` | `s.boolean(key)` |
 
-In C, check the pointer returned by `oml_value()` before accessing its fields.
+In C, assign the result of `oml_value(s, key)` to `const entry *e` and check
+that `e` is non-null before accessing its fields.
 A scalar uses `value`. An array uses `array`, a list of strings terminated by
 a null pointer. The numeric and boolean getters return `false` if the key
 is missing or conversion fails.
 
 ### List sections and keys
 
-With the C++ table above, this loop prints each top-level section, its keys,
-and the names of its immediate children.
+Given a loaded `loml::table cfg`, this loop prints each top-level section,
+its keys, and the names of its immediate children.
 
 ```cpp
 for (const auto& name : cfg.sections()) {
@@ -213,7 +222,3 @@ In C, use `oml_sections(cfg, parent, out, capacity)` and
 Pass `NULL` as `out` to count names, then supply an array of `const char *`.
 With an output array, the return value is the number of names written.
 Use that count to iterate. The names belong to the table.
-
-## License
-
-[BSD 3-Clause](LICENSE)
