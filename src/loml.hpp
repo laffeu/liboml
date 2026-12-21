@@ -36,6 +36,14 @@ public:
         return {owner_, oml_nested(owner_.get(), section_, name)};
     }
 
+    std::vector<std::string> sections() const {
+        if (!*this) return {};
+
+        std::vector<const char*> names(oml_sections(owner_.get(), section_, nullptr, 0));
+        oml_sections(owner_.get(), section_, names.data(), names.size());
+        return std::vector<std::string>(names.begin(), names.end());
+    }
+
     std::vector<std::string> keys() const {
         std::vector<std::string> keys;
         if (!*this) return keys;
@@ -94,11 +102,7 @@ public:
     explicit operator bool() const noexcept { return owner_ != nullptr; }
 
     std::vector<std::string> sections() const {
-        if (!*this) return {};
-
-        std::vector<const char*> names(oml_sections(owner_.get(), nullptr, nullptr, 0));
-        oml_sections(owner_.get(), nullptr, names.data(), names.size());
-        return std::vector<std::string>(names.begin(), names.end());
+        return root().sections();
     }
 
     loml::section root() const { return section(nullptr); }
