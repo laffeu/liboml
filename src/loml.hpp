@@ -93,6 +93,14 @@ public:
 
     explicit operator bool() const noexcept { return owner_ != nullptr; }
 
+    std::vector<std::string> sections() const {
+        if (!*this) return {};
+
+        std::vector<const char*> names(oml_sections(owner_.get(), nullptr, nullptr, 0));
+        oml_sections(owner_.get(), nullptr, names.data(), names.size());
+        return std::vector<std::string>(names.begin(), names.end());
+    }
+
     loml::section root() const { return section(nullptr); }
 
     loml::section find(const char *name) const { return section(name); }
