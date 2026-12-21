@@ -409,15 +409,48 @@ const section *oml_section(table *t, const char *name) {
     return i < t->size ? &t->sections[i] : NULL;
 }
 
+static size_t section_index(const table *t, const section *s) {
+    for (size_t i = 0; i < t->size; ++i)
+        if (&t->sections[i] == s) return i;
+    return t->size;
+}
+
 const section *oml_nested(table *t, const section *parent,
                           const char *name) {
     if (!t || !t->sections || !t->size || !parent || !name) return NULL;
-    size_t pidx;
-    for (pidx = 0; pidx < t->size; pidx++)
-        if (&t->sections[pidx] == parent) break;
+    size_t pidx = section_index(t, parent);
     if (pidx == t->size) return NULL;
     size_t i = find_section(t, pidx, name);
     return i < t->size ? &t->sections[i] : NULL;
+}
+
+size_t oml_sections(const table *t, const section *parent,
+                    const char **out, size_t capacity) {
+    if (!t || !t->sections || !t->size) return 0;
+    size_t pidx = parent ? section_index(t, parent) : 0;
+    if (pidx == t->size) return 0;
+
+    size_t count = 0;
+    for (size_t i = 1; i < t->size; ++i) {
+        const section *child = &t->sections[i];
+        if (child->parent != pidx) continue;
+        if (out) {
+            if (count == capacity) break;
+            out[count] = child->name;
+        }
+        ++count;
+    }
+    return count;
+}
+
+size_t oml_keys(const section *s, const char **out, size_t capacity) {
+    if (!s || !s->entries) return 0;
+    if (!out) return s->size;
+
+    size_t count = s->size < capacity ? s->size : capacity;
+    for (size_t i = 0; i < count; ++i)
+        out[i] = s->entries[i].key;
+    return count;
 }
 
 const entry *oml_value(const section *s, const char *key)

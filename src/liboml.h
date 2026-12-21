@@ -20,6 +20,9 @@ table *oml_get(const char *filename);
 const section *oml_section(table *t, const char *name);
 const section *oml_nested(table *t, const section *parent,
                           const char *name);
+size_t oml_sections(const table *t, const section *parent,
+                    const char **out, size_t capacity);
+size_t oml_keys(const section *s, const char **out, size_t capacity);
 const entry *oml_value(const section *s, const char *key);
 bool oml_int(const section *s, const char *key, int *out);
 bool oml_double(const section *s, const char *key, double *out);
